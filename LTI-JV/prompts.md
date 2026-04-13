@@ -110,7 +110,8 @@ Estructura exacta esperada:
 
 Importante:
 - Si hay algo que no esté claro o que pueda cambiar de forma importante el resultado, pregúntame antes de asumir.
-- No tomes decisiones relevantes por tu cuenta si primero puedes aclararlas conmigo.
+- No tomes decisiones relevantes por tu cuenta si primero puedes aclararlas conmigo; si no hay posibilidad de interacción, continúa de forma determinista con una sección final llamada "Supuestos y decisiones asumidas".
+- En esa sección, lista cada supuesto utilizado, explica su impacto en el resultado y deja claro por qué fue necesario asumirlo.
 - Quiero una respuesta desarrollada, no breve.
 - El documento final debe sentirse por encima de lo mínimo esperado.
 ```

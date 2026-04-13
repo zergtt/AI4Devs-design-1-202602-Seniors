@@ -18,9 +18,13 @@ Este documento define una propuesta inicial de producto, negocio y arquitectura 
 La V1 se considerará exitosa si consigue:
 
 - Centralizar el flujo principal del reclutamiento de extremo a extremo.
+  Objetivo provisional: reducir el `time-to-hire` en un 20% respecto al baseline operativo del cliente durante los primeros 6 meses de uso.
 - Reducir la fricción operativa en los puntos más críticos del proceso.
+  Objetivo provisional: reducir en un 30% los pasos manuales asociados a publicación, filtrado inicial y seguimiento, o disminuir al menos 15 minutos por vacante en tareas repetitivas.
 - Ofrecer trazabilidad suficiente para conocer quién realizó cada acción, en qué momento y con qué justificación.
+  Objetivo provisional: registrar el 100% de los cambios de etapa, descartes, aprobaciones y automatizaciones con actor, timestamp y motivo, con consistencia superior al 99.5%.
 - Demostrar valor tangible de IA y automatización sin introducir opacidad excesiva.
+  Objetivo provisional: lograr que al menos el 60% de las candidaturas reciban scoring y resumen automático, con revisión humana obligatoria y una precisión operativa percibida de al menos 80% en pilotos internos.
 
 ## 2. Descripción de LTI
 
@@ -549,15 +553,16 @@ Almacena resultados generados por IA.
 | Atributo | Tipo |
 |---|---|
 | id | UUID |
-| related_entity_type | VARCHAR(50) |
-| related_entity_id | UUID |
+| application_id | UUID NULL |
+| interview_id | UUID NULL |
+| job_opening_id | UUID NULL |
 | channel | ENUM(email, in_app) |
 | recipient | VARCHAR(150) |
 | template_name | VARCHAR(100) |
 | status | ENUM(pending, sent, failed) |
 | sent_at | TIMESTAMP |
 
-Permite trazabilidad operativa de notificaciones automáticas y manuales.
+Permite trazabilidad operativa de notificaciones automáticas y manuales. Solo uno de los campos de referencia (`application_id`, `interview_id`, `job_opening_id`) debe tener valor en cada registro; esta restricción puede implementarse con una validación de aplicación o un `CHECK` en base de datos.
 
 ### 7.2 Relaciones clave
 
@@ -570,7 +575,7 @@ Permite trazabilidad operativa de notificaciones automáticas y manuales.
 - Una `Application` puede tener muchas `StageTransition` para conservar el historial del pipeline.
 - Una `Application` puede tener muchas `Assessment`, `Interview` y `AIInsight`.
 - Una `Interview` puede tener muchos `InterviewFeedback`.
-- Distintas entidades del sistema pueden producir muchos `NotificationLog`.
+- Una `Application`, una `Interview` o una `JobOpening` pueden generar muchos `NotificationLog`.
 
 ### 7.3 Decisiones de modelado
 
@@ -578,7 +583,7 @@ Permite trazabilidad operativa de notificaciones automáticas y manuales.
 - Se mantiene `PipelineStage` por vacante para permitir pipelines configurables según el puesto.
 - Se añade `StageTransition` para soportar auditoría, métricas de tiempo por etapa y explicabilidad del proceso.
 - `AIInsight` se modela aparte para desacoplar resultados generados por IA de la entidad principal y permitir regenerarlos.
-- `NotificationLog` facilita soporte, trazabilidad y monitoreo de automatizaciones.
+- `NotificationLog` facilita soporte, trazabilidad y monitoreo de automatizaciones, usando claves foráneas opcionales hacia `Application`, `Interview` o `JobOpening` para evitar ambigüedad polimórfica.
 
 ### 7.4 Diagrama ER
 
@@ -632,10 +637,11 @@ Para la V1 se propone una arquitectura web basada en servicios modulares dentro 
 
 ### 8.4 Requisitos no funcionales prioritarios
 
-- **Seguridad:** autenticación robusta, autorización por roles y protección de datos personales de candidatos.
-- **Auditabilidad:** historial de cambios de etapa, feedback, decisiones y automatizaciones ejecutadas.
+- **Seguridad:** autenticación robusta, autorización por roles, cifrado en tránsito y en reposo, y protección de datos personales de candidatos. El acceso a PII debe regirse por necesidad de negocio.
+- **Privacidad y cumplimiento:** definición explícita de base legal o consentimiento para cada tratamiento relevante, retención máxima de CVs y datos de candidatura de 24 meses salvo renovación de consentimiento, borrado o anonimización en un plazo máximo de 30 días tras solicitud válida, y soporte para derechos ARCO/GDPR/CCPA según jurisdicción aplicable.
+- **Auditabilidad:** historial de cambios de etapa, feedback, decisiones y automatizaciones ejecutadas. Las solicitudes de acceso, rectificación o borrado deben quedar trazadas con SLA operativo de respuesta menor o igual a 15 días hábiles.
 - **Disponibilidad razonable:** suficiente para operación diaria de RR. HH. sin arquitectura sobredimensionada.
-- **Observabilidad:** logs, métricas y alertas para publicación, notificaciones y fallos de integraciones.
+- **Observabilidad:** logs, métricas y alertas para publicación, notificaciones y fallos de integraciones. Los logs y respaldos deben minimizar o enmascarar PII sensible siempre que no sea imprescindible conservarla en claro.
 - **Escalabilidad pragmática:** capacidad de crecer en volumen de vacantes y candidaturas antes de migrar a microservicios.
 
 ### 8.5 Flujo principal del sistema
@@ -679,7 +685,7 @@ Si este componente falla, el sistema pierde trazabilidad, velocidad y capacidad 
 - **Sistemas externos relacionados:** proveedor de IA, calendario corporativo, servicio de correo y job boards.
 - **Responsabilidad central:** convertir candidaturas en decisiones trazables dentro de un pipeline controlado.
 
-### 9.4 Vista C4 a nivel de componentes
+### 9.4 Vista C4 de componentes
 
 ```mermaid
 flowchart LR
